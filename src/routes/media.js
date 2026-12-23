@@ -1,6 +1,7 @@
 'use strict';
 
 const express = require('express');
+const tokenPlan = require('../services/tokenPlan');
 const { URL } = require('url');
 const { getDb } = require('../db/database');
 const { authMiddleware } = require('../middleware/auth');
@@ -79,11 +80,10 @@ const proxyMedia = async (req, res, action = null) => {
     return res.status(503).json({ code: 50303, message: 'MEDIA_SERVICE_BASE_URL must be a valid HTTPS URL.' });
   }
   try {
+    const user = tokenPlan.findUser(getDb(),req.user.sub);
+    if (!user) return res.status(403).json({ code: 40301, message: 'Account inactive' });
     if (action) {
-      const db = getDb();
-      const user = db.prepare('SELECT quota_remaining FROM users WHERE id = ?').get(req.user.sub);
       const cost = costFor(action);
-      if (!user) return res.status(403).json({ code: 40301, message: 'Account inactive' });
       // Refuse up front instead of doing work the user cannot pay for.
       if ((user.quota_remaining || 0) < cost) {
         return res.status(429).json({ code: 40204, message: 'Not enough points for this request' });
@@ -104,7 +104,7 @@ const proxyMedia = async (req, res, action = null) => {
     // Charge only after the upstream accepted the work.
     if (response.ok && action) {
       try {
-        chargeMediaAction(getDb(), req.user.sub, action);
+        chargeMediaAction(getDb(), req.user.sub, action, user.grant);
       } catch (chargeError) {
         console.error('[Media] Failed to charge quota:', chargeError.message);
       }
@@ -140,7 +140,7 @@ router.post('/realtime/sessions', asyncRoute(async (req, res) => {
     return res.status(503).json({ code: 50303, message: 'ASR_REALTIME_SESSION_URL must be a valid HTTPS URL.' });
   }
   try {
-    const user = getDb().prepare('SELECT is_active, quota_remaining FROM users WHERE id = ?').get(req.user.sub);
+    const user = tokenPlan.findUser(getDb(),req.user.sub);
     if (!user?.is_active) return res.status(403).json({ code: 40301, message: 'Account inactive' });
     if (user.quota_remaining <= 0) return res.status(429).json({ code: 40204, message: 'Quota exhausted' });
   } catch (error) {

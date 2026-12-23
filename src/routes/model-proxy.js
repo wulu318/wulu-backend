@@ -1,6 +1,7 @@
 'use strict';
 
 const express = require('express');
+const tokenPlan = require('../services/tokenPlan');
 const { getDb } = require('../db/database');
 const { authMiddleware } = require('../middleware/auth');
 const { chargeQuota, resolveChargeTokens } = require('../services/billing');
@@ -49,7 +50,7 @@ async function proxyRequest(req, res) {
   if (!basePath) return res.status(503).json({ error: 'NewAPI not configured on backend' });
 
   const db = getDb();
-  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.sub);
+  const user = tokenPlan.findUser(db, req.user.sub);
   if (!user || !user.is_active) return res.status(403).json({ error: 'Account inactive' });
 
   // Check quota (pre-check only; the authoritative deduction is atomic in chargeQuota)
@@ -59,15 +60,10 @@ async function proxyRequest(req, res) {
 
   // Check model access
   let reqModel = req.body?.model;
-  if (reqModel && user.plan_id) {
-    const plan = db.prepare('SELECT model_access FROM plans WHERE id = ?').get(user.plan_id);
-    if (plan) {
-      const allowed = JSON.parse(plan.model_access || '[]');
-      // If allowed list is non-empty and model not in it
-      if (allowed.length > 0 && !allowed.includes(reqModel) && !allowed.includes('*')) {
-        return res.status(403).json({ error: `Model '${reqModel}' not available in your plan. Available: ${allowed.join(', ')}` });
-      }
-    }
+  const allowed = tokenPlan.modelAccess(db, user);
+  const permits = id => typeof id === 'string' && id.trim() && (allowed.includes('*') || allowed.includes(id));
+  if (req.path !== '/models' && !(MULTIPART_PATHS.has(req.path) && req.is('multipart/form-data')) && !permits(reqModel)) {
+    return res.status(403).json({ error: 'Model not available in your plan' });
   }
 
   const startTime = Date.now();
@@ -106,12 +102,8 @@ async function proxyRequest(req, res) {
         duplex: 'half',
       }).formData();
       reqModel = inputForm.get('model')?.toString();
-      if (reqModel && user.plan_id) {
-        const plan = db.prepare('SELECT model_access FROM plans WHERE id = ?').get(user.plan_id);
-        const allowed = plan ? JSON.parse(plan.model_access || '[]') : [];
-        if (allowed.length > 0 && !allowed.includes(reqModel) && !allowed.includes('*')) {
-          return res.status(403).json({ error: `Model '${reqModel}' not available in your plan. Available: ${allowed.join(', ')}` });
-        }
+      if (inputForm.getAll('model').length !== 1 || !permits(reqModel)) {
+        return res.status(403).json({ error: 'Model not available in your plan' });
       }
       if (inputForm.get('stream')?.toString() === 'true') {
         return res.status(400).json({ error: 'Streaming audio transcription is not supported' });
@@ -136,7 +128,6 @@ async function proxyRequest(req, res) {
       headers: upstreamHeaders,
       body: upstreamBody,
     });
-    const model = reqModel || 'unknown';
 
     if (!response.ok) {
       const errorBody = await response.text();
@@ -159,7 +150,7 @@ async function proxyRequest(req, res) {
         const pt = usageMatch ? parseInt(usageMatch[1], 10) : 0;
         const ct = usageMatch ? parseInt(usageMatch[2], 10) : 0;
         const tt = usageMatch ? parseInt(usageMatch[3], 10) : 0;
-        recordUsage(db, user.id, reqModel || 'unknown', pt, ct, tt, Date.now() - startTime, true, requestType(path), { requestBytes, responseBytes });
+        recordUsage(db, user.id, reqModel || 'unknown', pt, ct, tt, Date.now() - startTime, true, requestType(path), { requestBytes, responseBytes, grant: user.grant });
       };
       response.body.on('data', (chunk) => {
         responseBytes += chunk.length;
@@ -190,19 +181,23 @@ async function proxyRequest(req, res) {
       const audio = Buffer.from(await response.arrayBuffer());
       responseBytes = audio.length;
       res.send(audio);
-      recordUsage(db, user.id, model, 0, 0, 0, Date.now() - startTime, false, requestType(path), { requestBytes, responseBytes });
+      recordUsage(db, user.id, reqModel || 'unknown', 0, 0, 0, Date.now() - startTime, false, requestType(path), { requestBytes, responseBytes, grant: user.grant });
       return;
     }
     const raw = await response.text();
     responseBytes = Buffer.byteLength(raw);
     const data = JSON.parse(raw);
+    if (path === '/models') {
+      if (!Array.isArray(data.data)) return res.status(502).json({error:'Invalid model catalog'});
+      data.data = data.data.filter(m => permits(m.id));
+    }
     res.json(data);
 
     // Record usage
     const usage = data.usage;
     recordUsage(db, user.id, reqModel || data.model || 'unknown',
       usage?.prompt_tokens || 0, usage?.completion_tokens || 0, usage?.total_tokens || 0,
-      Date.now() - startTime, false, requestType(path), { requestBytes, responseBytes });
+      Date.now() - startTime, false, requestType(path), { requestBytes, responseBytes, grant: user.grant });
   } catch (err) {
     console.error('[Proxy] Error:', err.message);
     res.status(502).json({ error: 'Failed to connect to model provider', detail: err.message });
@@ -219,10 +214,11 @@ function requestType(path) {
 }
 
 function recordUsage(db, userId, model, promptTokens, completionTokens, totalTokens, latencyMs, isStream, type = 'chat', sizes = {}) {
-  const charged = chargeQuota(db, userId, resolveChargeTokens({
+  const amount = resolveChargeTokens({
     totalTokens, promptTokens, completionTokens,
     requestBytes: sizes.requestBytes, responseBytes: sizes.responseBytes,
-  }));
+  });
+  const charged = sizes.grant ? tokenPlan.chargeGrant(db,userId,amount,sizes.grant) : chargeQuota(db,userId,amount);
   db.prepare(`INSERT INTO usage_logs (user_id, model, prompt_tokens, completion_tokens, total_tokens, request_type, latency_ms, is_stream, charged_tokens)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(userId, model, promptTokens, completionTokens, totalTokens, type, latencyMs, isStream ? 1 : 0, charged);
   return charged;

@@ -5,6 +5,7 @@
 // never depends on a hard-coded list. When it is empty we derive it from the plans'
 // model_access so a fresh install still shows something usable.
 const express = require('express');
+const tokenPlan = require('../services/tokenPlan');
 const { getDb } = require('../db/database');
 const { authMiddleware } = require('../middleware/auth');
 
@@ -70,25 +71,12 @@ router.get('/pricing-catalog', (_req, res) => {
 
 router.get('/available', authMiddleware, (req, res) => {
   const db = getDb();
-  const user = db.prepare('SELECT plan_id FROM users WHERE id = ?').get(req.user.sub);
-  const catalog = readCatalog();
-
-  let allowed = null;
-  if (user?.plan_id) {
-    const plan = db.prepare('SELECT model_access FROM plans WHERE id = ?').get(user.plan_id);
-    if (plan) {
-      try {
-        const list = JSON.parse(plan.model_access || '[]');
-        allowed = Array.isArray(list) && list.length > 0 ? list : null;
-      } catch {
-        allowed = null;
-      }
-    }
-  }
-
-  const data = catalog.textModels.filter((model) => (
-    !allowed || allowed.includes('*') || allowed.includes(model.modelId)
-  ));
+  res.set('Cache-Control','private, no-store');
+  const user = tokenPlan.findUser(db, req.user.sub);
+  if (!user) return res.status(403).json({error:'Account inactive'});
+  const allowed = tokenPlan.modelAccess(db, user);
+  const data = readCatalog().textModels.filter(model =>
+    allowed.includes('*') || allowed.includes(model.modelId));
   res.json({ code: 0, data });
 });
 

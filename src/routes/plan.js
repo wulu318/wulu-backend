@@ -1,11 +1,16 @@
 'use strict';
 
 const express = require('express');
+const tokenPlan = require('../services/tokenPlan');
 const { v4: uuidv4 } = require('uuid');
 const { getDb } = require('../db/database');
 const { authMiddleware } = require('../middleware/auth');
 
 const router = express.Router();
+
+router.get('/policy', (_req, res) => {
+  res.set('Cache-Control','no-store').json({ code: 0, data: tokenPlan.describe(getDb()) });
+});
 
 router.get('/', (req, res) => {
   const db = getDb();
@@ -19,6 +24,16 @@ router.get('/', (req, res) => {
 
 router.get('/my-subscription', authMiddleware, (req, res) => {
   const db = getDb();
+  res.set('Cache-Control','no-store');
+  const access = tokenPlan.findUser(db,req.user.sub);
+  if (!access) return res.status(403).json({error:'Account inactive'});
+  if (access.planUnavailable) return res.status(503).json({error:'Token Plan unavailable'});
+  if (access.grant) {
+    const plan = db.prepare('SELECT * FROM plans WHERE id=?').get(access.plan_id);
+    return res.json({active:true, planId:plan.id, planName:plan.name, source:'grant',
+      features:JSON.parse(plan.features), modelAccess:tokenPlan.modelAccess(db,access),
+      quotaMonthly:plan.quota_monthly, expiresAt:null, paymentConfigured:false});
+  }
   const sub = db.prepare(`
     SELECT s.*, p.name as plan_name, p.features, p.model_access, p.quota_monthly
     FROM subscriptions s
@@ -88,6 +103,9 @@ router.post('/subscribe', authMiddleware, (req, res) => {
     return res.status(503).json({ error: 'Paid plan checkout is not configured. Contact the administrator.' });
   }
 
+  if (tokenPlan.policy(db).mode !== 'personal') {
+    return res.status(409).json({ error: 'Global Token Plan active. Personal subscription unchanged.' });
+  }
   const existing = db.prepare('SELECT * FROM subscriptions WHERE user_id = ? AND status = ?').get(req.user.sub, 'active');
   if (existing) {
     db.prepare('UPDATE subscriptions SET status = ?, cancelled_at = ? WHERE id = ?')

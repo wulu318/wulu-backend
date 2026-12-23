@@ -1,6 +1,7 @@
 'use strict';
 
 const express = require('express');
+const tokenPlan = require('../services/tokenPlan');
 const bcrypt = require('bcryptjs');
 const { v4: uuidv4 } = require('uuid');
 const crypto = require('crypto');
@@ -150,7 +151,7 @@ router.post('/exchange', (req, res) => {
   }
 
   const db = getDb();
-  const user = db.prepare('SELECT * FROM users WHERE id = ? AND is_active = 1').get(entry.userId);
+  const user = tokenPlan.findUser(db, entry.userId);
   if (!user) {
     return res.status(404).json({ code: 1, message: 'User not found' });
   }
@@ -274,6 +275,7 @@ router.post('/login', (req, res) => {
   db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').run(Math.floor(Date.now() / 1000), user.id);
 
   const token = generateToken(user);
+  const access = tokenPlan.effectiveUser(db,user);
   res.json({
     token,
     user: {
@@ -281,9 +283,9 @@ router.post('/login', (req, res) => {
       email: user.email,
       displayName: user.display_name,
       role: user.role,
-      planId: user.plan_id,
-      quotaRemaining: user.quota_remaining,
-      quotaTotal: user.quota_total,
+      planId: access.plan_id,
+      quotaRemaining: access.quota_remaining,
+      quotaTotal: access.quota_total,
     },
   });
 });
@@ -405,7 +407,8 @@ router.post('/portal-register', (req, res) => {
 // ─── GET /api/auth/me ────────────────────────────────────────────
 router.get('/me', authMiddleware, (req, res) => {
   const db = getDb();
-  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.sub);
+  res.set('Cache-Control','private, no-store');
+  const user = tokenPlan.findUser(db, req.user.sub);
   if (!user) return res.status(404).json({ error: 'User not found' });
 
   // Include plan details

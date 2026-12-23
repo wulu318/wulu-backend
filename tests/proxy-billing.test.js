@@ -33,6 +33,8 @@ test('proxy charges quota when upstream omits usage, and never lets a call be fr
 
   const { initDb, getDb } = require('../src/db/database');
   const db = await initDb(path.join(directory, 'test.db'));
+  // Exercise legacy personal-balance accounting independently of the global grant.
+  db.prepare("UPDATE token_plan_policy SET mode='personal'").run();
   t.after(() => { db.close(); fs.rmSync(directory, { recursive: true, force: true }); });
 
   db.prepare("INSERT OR REPLACE INTO system_config (key, value) VALUES ('NEWAPI_BASE_URL', ?)").run(upstreamBase);

@@ -69,6 +69,7 @@ tr:hover td{background:rgba(255,215,0,.02)}
 .config-grid input{width:100%;padding:8px 12px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:13px;outline:none}
 .config-grid input:focus{border-color:var(--gold)}
 </style>
+<link rel="stylesheet" href="/console.css">
 </head>
 <body>
 
@@ -76,11 +77,11 @@ tr:hover td{background:rgba(255,215,0,.02)}
 <div class="login-wrap" id="loginView">
   <div class="login-box">
     <h1>WULU</h1>
-    <p>SuperAgent Admin Console</p>
-    <input type="email" id="loginEmail" placeholder="ai@ai.005656.xyz" value="ai@ai.005656.xyz">
-    <input type="password" id="loginPass" placeholder="Password" value="">
-    <button id="loginBtn" onclick="doLogin()">LOGIN</button>
-    <p style="margin-top:16px;font-size:11px;color:var(--text-dim)">WULU SuperAgent v1.0</p>
+    <p>伍陆管理控制台</p>
+    <input type="email" id="loginEmail" placeholder="管理员邮箱" aria-label="管理员邮箱" autocomplete="username">
+    <input type="password" id="loginPass" placeholder="密码" aria-label="密码" autocomplete="current-password" value="">
+    <button id="loginBtn" onclick="doLogin()">登录管理后台</button>
+    <p style="margin-top:16px;font-size:11px;color:var(--text-dim)"><a href="/">返回伍陆首页</a></p>
   </div>
 </div>
 
@@ -91,20 +92,20 @@ tr:hover td{background:rgba(255,215,0,.02)}
     <div class="user-info">
       <span id="adminEmail"></span>
       <span class="badge">SUPERADMIN</span>
-      <button onclick="showChangePassword()">Change Password</button>
-      <button onclick="doLogout()">Logout</button>
+      <button onclick="showChangePassword()">修改密码</button>
+      <button onclick="doLogout()">退出</button>
     </div>
   </div>
   <div class="layout">
     <div class="sidebar">
-      <a class="active" onclick="switchTab('dashboard')">Dashboard</a>
-      <a onclick="switchTab('users')">Users</a>
-      <a onclick="switchTab('plans')">Plans</a>
-      <a onclick="switchTab('subscriptions')">Subscriptions</a>
+      <a class="active" onclick="switchTab('dashboard')">总览</a>
+      <a onclick="switchTab('users')">用户</a>
+      <a onclick="switchTab('plans')">Token Plan</a>
+      <a onclick="switchTab('subscriptions')">订阅记录</a>
       <a onclick="switchTab('skills')">插件市场</a>
       <a onclick="switchTab('kits')">专家套件</a>
       <a onclick="switchTab('versions')">版本管理</a>
-      <a onclick="switchTab('system')">System</a>
+      <a onclick="switchTab('system')">系统设置</a>
       <a href="/community/?review=1">社区投稿审核</a>
     </div>
     <div class="main" id="mainContent"></div>
@@ -160,7 +161,7 @@ async function checkAuth() {
 // ── Change Password ──
 function showChangePassword() {
   openModal(`
-    <h3>Change Password</h3>
+    <h3>修改密码</h3>
     <label>Current Password</label><input id="cpCurrent" type="password" placeholder="Enter current password">
     <label>New Password</label><input id="cpNew" type="password" placeholder="Min 6 characters">
     <label>Confirm New Password</label><input id="cpConfirm" type="password" placeholder="Re-enter new password">
@@ -234,7 +235,7 @@ async function loadDashboard() {
       <div class="stats">
         <div class="stat-card"><div class="num">${stats.totalUsers||0}</div><div class="label">Total Users</div></div>
         <div class="stat-card"><div class="num">${stats.activeUsers||0}</div><div class="label">Active Users</div></div>
-        <div class="stat-card"><div class="num">${stats.totalSubscriptions||0}</div><div class="label">Subscriptions</div></div>
+        <div class="stat-card"><div class="num">${stats.totalSubscriptions||0}</div><div class="label">订阅记录</div></div>
         <div class="stat-card"><div class="num">${fmtQuota(stats.totalTokens||0)}</div><div class="label">Total Tokens</div></div>
         <div class="stat-card"><div class="num">${fmtQuota(stats.totalRequests||0)}</div><div class="label">Total Requests</div></div>
       </div>
@@ -259,7 +260,7 @@ async function loadUsers() {
   try {
     const data = await api('GET', '/admin/users?limit=100');
     const users = data.users || data;
-    if (!users || !users.length) { main.innerHTML = '<div class="card"><h2>Users</h2><div class="empty-state">No users yet</div></div>'; return; }
+    if (!users || !users.length) { main.innerHTML = '<div class="card"><h2>用户</h2><div class="empty-state">No users yet</div></div>'; return; }
     let rows = users.map(u => `<tr>
       <td>${u.email||''}</td>
       <td>${u.display_name||u.displayName||'-'}</td>
@@ -328,48 +329,89 @@ async function loadPlans() {
   const main = document.getElementById('mainContent');
   main.innerHTML = '<div class="empty-state">Loading...</div>';
   try {
-    const plans = await api('GET', '/plans');
-    if (!plans.length) { main.innerHTML = '<div class="card"><h2>Plans</h2><div class="empty-state">No plans</div></div>'; return; }
-    let rows = plans.map(p => `<tr>
-      <td style="color:var(--gold);font-weight:700">${p.name}</td>
-      <td>${p.price_monthly===0?'Free':'$'+p.price_monthly+'/mo'}</td>
-      <td>${fmtQuota(p.quota_monthly||0)}</td>
-      <td>${p.is_active?'<span class="badge-green">Active</span>':'<span class="badge-red">Inactive</span>'}</td>
-      <td><button class="btn-sm" onclick="editPlan('${p.id}')">Edit</button></td>
-    </tr>`).join('');
-    main.innerHTML = `<div class="card"><h2>Plans (${plans.length})</h2>
-      <table><thead><tr><th>Name</th><th>Price</th><th>Quota/Mo</th><th>Status</th><th>Actions</th></tr></thead>
-      <tbody>${rows}</tbody></table></div>`;
-  } catch(e) { main.innerHTML = `<div class="empty-state">Error: ${e.message}</div>`; }
+    const [catalog, current] = await Promise.all([api('GET','/admin/plans'), api('GET','/admin/token-plan')]);
+    if (currentTab !== 'plans') return;
+    const plans = catalog.data || catalog;
+
+    main.innerHTML = `<section class="card policy">
+      <small>伍陆 &nbsp; / &nbsp; TOKEN PLAN</small>
+      <h2 id="activePlan"></h2><p id="activeQuota"></p>
+      <div class="policy-controls">
+        <label>生效范围<select id="grantMode"><option value="highest">全员最高档</option><option value="fixed">全员指定套餐</option><option value="personal">按个人套餐</option></select></label>
+        <label id="fixedLabel">选择套餐<select id="fixedPlan"></select></label>
+        <button id="applyPlan">确认调整</button>
+      </div></section>
+      <section class="card"><h2>套餐与额度</h2>
+      <p>排序值越大，档位越高。同序时优先月额度较高的套餐。全员用量按 UTC 自然月计算，切换档位不清零。</p>
+      <table><thead><tr><th>方案</th><th>排序</th><th>每月额度</th><th>上下文</th><th>操作</th></tr></thead>
+      <tbody id="planRows"></tbody></table></section>`;
+    const byId=id=>document.getElementById(id);
+    byId('activePlan').textContent=current.unavailable?'当前方案已停用':current.plan?'全员开放 · '+current.plan.name:'按个人套餐生效';
+    byId('activeQuota').textContent=current.plan?'每人每月 '+Number(current.plan.quotaMonthly).toLocaleString()+' 额度 · 不收取费用':'全员覆盖关闭后，个人余额保持原有记账方式。';
+    const mode=byId('grantMode'), select=byId('fixedPlan');
+    for(const p of plans){
+      if (p.is_active) select.add(new Option(p.name,p.id));
+      const row=byId('planRows').insertRow();
+      for(const v of [p.name+(p.is_active?'':'（停用）'),p.sort_order,Number(p.quota_monthly).toLocaleString(),Number(p.max_context_tokens).toLocaleString()]) row.insertCell().textContent=v;
+      const btn=document.createElement('button');
+      btn.className='btn-sm'; btn.textContent='编辑'; btn.onclick=()=>editPlan(p.id);
+      row.insertCell().append(btn);
+    }
+    mode.value=current.mode;
+    if(current.plan) select.value=current.plan.id;
+    mode.onchange=()=>{byId('fixedLabel').hidden=mode.value!=='fixed';};
+    mode.onchange();
+    byId('applyPlan').onclick=async()=>{
+      const plan=mode.value==='highest'?plans.filter(p=>p.is_active).sort((a,b)=>b.sort_order-a.sort_order || b.quota_monthly-a.quota_monthly || (a.id<b.id?-1:1))[0]
+        :mode.value==='fixed'?plans.find(p=>p.id===select.value):null;
+      if(!plan && mode.value!=='personal') return toast('请先启用套餐','error');
+      const message=plan?'对所有有效账号开放 '+plan.name+'，每人每月 '+Number(plan.quota_monthly).toLocaleString()+' 额度。':'关闭全员开放，恢复各账号的个人套餐与余额。';
+      if(!confirm(message+'下一次请求生效，不收款。本月全员用量保留。确认调整？'))return;
+      try{
+        await api('PUT','/admin/token-plan',{mode:mode.value,planId:plan?.id,revision:current.revision});
+        toast('在线策略已更新'); loadPlans();
+      }catch(e){toast(e.message,'error');loadPlans();}
+    };
+  } catch(e) { main.textContent = '读取失败，请重新加载。'; }
+}
+
+function planText(v) {
+  return String(v ?? '').replace(/[&<>"']/g, ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 }
 
 async function editPlan(id) {
   let p = {};
-  try { p = await api('GET', '/plans/' + id); } catch {}
+  try { p = (await api('GET', '/admin/plans')).find(item=>item.id===id); } catch { return toast('无法读取方案','error'); }
+  if (!p) return toast('方案不存在','error');
   openModal(`
-    <h3>Edit Plan: ${p.name||''}</h3>
-    <label>Name</label><input id="mpName" value="${p.name||''}">
-    <label>Monthly Price</label><input id="mpPrice" type="number" step="0.01" value="${p.price_monthly||0}">
+    <h3>Edit Plan: ${planText(p.name)}</h3>
+    <label>Name</label><input id="mpName" value="${planText(p.name)}">
+    <label>档位排序</label><input id="mpRank" type="number" min="0" value="${Number(p.sort_order)}">
+    <label>月价（仅保留配置，未收款）</label><input id="mpPrice" type="number" step="0.01" value="${p.price_monthly||0}">
     <label>Yearly Price</label><input id="mpPriceY" type="number" step="0.01" value="${p.price_yearly||0}">
     <label>Monthly Quota</label><input id="mpQuota" type="number" value="${p.quota_monthly||0}">
     <label>Max Context Tokens</label><input id="mpCtx" type="number" value="${p.max_context_tokens||4096}">
-    <label>Features (JSON)</label><textarea id="mpFeatures">${p.features||'{}'}</textarea>
-    <label>Model Access (JSON)</label><textarea id="mpModels">${p.model_access||'[]'}</textarea>
+    <label>Features (JSON)</label><textarea id="mpFeatures">${planText(p.features || '{}')}</textarea>
+    <label>Model Access (JSON)</label><textarea id="mpModels">${planText(p.model_access || '[]')}</textarea>
     <label>Active</label><select id="mpActive"><option value="1" ${p.is_active?'selected':''}>Yes</option><option value="0" ${!p.is_active?'selected':''}>No</option></select>
-    <div class="btn-row"><button class="btn-cancel" onclick="closeModal()">Cancel</button><button class="btn-save" onclick="savePlan('${id}')">Save</button></div>
+    <div class="btn-row"><button class="btn-cancel" onclick="closeModal()">Cancel</button><button class="btn-save" id="savePlanBtn">保存</button></div>
   `);
+  document.getElementById('savePlanBtn').onclick=()=>savePlan(id);
 }
 
 async function savePlan(id) {
   let features, modelAccess;
-  try { features = JSON.parse(document.getElementById('mpFeatures').value); } catch { features = {}; }
-  try { modelAccess = JSON.parse(document.getElementById('mpModels').value); } catch { modelAccess = []; }
+  try { features = JSON.parse(document.getElementById('mpFeatures').value); } catch { return toast('功能 JSON 格式错误','error'); }
+  try { modelAccess = JSON.parse(document.getElementById('mpModels').value); } catch { return toast('模型列表 JSON 格式错误','error'); }
   try {
-    await api('PUT', '/admin/plans/' + id, {
+    const quota=Number(document.getElementById('mpQuota').value);
+    if(!confirm('更新 '+document.getElementById('mpName').value+'，排序 '+document.getElementById('mpRank').value+'，月额度 '+quota+'，模型 '+JSON.stringify(modelAccess)+'，启用状态 '+document.getElementById('mpActive').selectedOptions[0].text+'。可能影响全员，确认保存？'))return;
+    await api('PUT', '/admin/plans/' + encodeURIComponent(id), {
+      sortOrder:Number(document.getElementById('mpRank').value),
       name: document.getElementById('mpName').value,
       priceMonthly: parseFloat(document.getElementById('mpPrice').value)||0,
       priceYearly: parseFloat(document.getElementById('mpPriceY').value)||0,
-      quotaMonthly: parseInt(document.getElementById('mpQuota').value)||0,
+      quotaMonthly: quota,
       maxContextTokens: parseInt(document.getElementById('mpCtx').value)||4096,
       features,
       modelAccess,
@@ -386,7 +428,7 @@ async function loadSubs() {
   try {
     const data = await api('GET', '/admin/subscriptions?limit=100');
     const subs = data.subscriptions || data || [];
-    if (!subs.length) { main.innerHTML = '<div class="card"><h2>Subscriptions</h2><div class="empty-state">No subscriptions</div></div>'; return; }
+    if (!subs.length) { main.innerHTML = '<div class="card"><h2>订阅记录</h2><div class="empty-state">No subscriptions</div></div>'; return; }
     let rows = subs.map(s => `<tr>
       <td>${s.userEmail||s.user_email||'-'}</td>
       <td style="color:var(--gold)">${s.planName||s.plan_name||'-'}</td>

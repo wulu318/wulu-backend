@@ -1,15 +1,17 @@
 'use strict';
 
 const express = require('express');
+const tokenPlan = require('../services/tokenPlan');
 const { getDb } = require('../db/database');
 const { authMiddleware } = require('../middleware/auth');
 
 const router = express.Router();
 router.use(authMiddleware);
+router.use((_req, res, next) => { res.set('Cache-Control','private, no-store'); next(); });
 
 router.get('/profile', (req, res) => {
   const db = getDb();
-  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.sub);
+  const user = tokenPlan.findUser(db, req.user.sub);
   if (!user) return res.status(404).json({ error: 'User not found' });
 
   let plan = null;
@@ -48,7 +50,7 @@ router.put('/profile', (req, res) => {
 
 router.get('/quota', (req, res) => {
   const db = getDb();
-  const user = db.prepare('SELECT quota_remaining, quota_total FROM users WHERE id = ?').get(req.user.sub);
+  const user = tokenPlan.findUser(db, req.user.sub);
   if (!user) return res.status(404).json({ error: 'User not found' });
 
   res.json({
@@ -107,7 +109,7 @@ router.get('/usage', (req, res) => {
 // Profile summary consumed by the desktop account panel.
 router.get('/profile-summary', (req, res) => {
   const db = getDb();
-  const user = db.prepare('SELECT id, email, display_name, role, plan_id, quota_remaining, quota_total, created_at FROM users WHERE id = ?').get(req.user.sub);
+  const user = tokenPlan.findUser(db, req.user.sub);
   if (!user) return res.status(404).json({ code: 1, message: 'User not found' });
   const plan = user.plan_id ? db.prepare('SELECT name FROM plans WHERE id = ?').get(user.plan_id) : null;
   res.json({ code: 0, data: {

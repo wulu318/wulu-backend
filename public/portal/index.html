@@ -81,16 +81,18 @@ a{color:var(--gold);text-decoration:none}a:hover{text-decoration:underline}
 /* Responsive */
 @media(max-width:600px){.header{padding:0 1rem}.auth-card{padding:1.5rem 1.2rem}.container{padding:1rem 0.5rem}}
 </style>
+<link rel="stylesheet" href="/console.css">
 </head>
 <body>
 
 <div class="header">
-  <div class="header-logo">WULU SuperAgent</div>
+  <a href="/" class="header-logo">WULU 伍陆</a>
   <div class="header-nav" id="nav"></div>
 </div>
 
 <div id="app"></div>
 
+<script src="/portal/plan.js"></script>
 <script>
 // 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲
 // Portal SPA 鈥?Hash Router
@@ -134,17 +136,18 @@ function render() {
 
   let navHtml = '';
   if (path === '/login' || path === '/register') {
-    navHtml = `<a href="#/pricing">Pricing</a>`;
+    navHtml = `<a href="#/pricing">Token Plan</a>`;
   } else {
-    navHtml = `<a href="#/pricing">Pricing</a>`;
-    if (isLoggedIn) navHtml += ` <a href="#/profile">Profile</a> <a href="#" onclick="logout()">Logout</a>`;
-    else navHtml += ` <a href="#/login">Login</a>`;
+    navHtml = `<a href="#/pricing">Token Plan</a>`;
+    if (isLoggedIn) navHtml += ` <a href="#/profile">个人中心</a> <a href="#" onclick="logout()">退出</a>`;
+    else navHtml += ` <a href="#/login">登录</a>`;
   }
   nav.innerHTML = navHtml;
 
   switch (path) {
     case '/login': renderLogin(); break;
     case '/register': renderRegister(); break;
+    case '/':
     case '/pricing': renderPricing(); break;
     case '/profile': renderProfile(); break;
     case '/success': renderSuccess(); break;
@@ -183,19 +186,19 @@ function renderLogin() {
   app.innerHTML = `
   <div class="container">
     <div class="auth-card">
-      <h1>Welcome Back</h1>
-      <p class="subtitle">Sign in to your WULU SuperAgent account</p>
+      <h1>欢迎回来</h1>
+      <p class="subtitle">登录伍陆，查看你的在线权益</p>
       <div class="error-msg" id="loginError"></div>
       <div class="form-group">
-        <label for="loginEmail">Email</label>
+        <label for="loginEmail">邮箱</label>
         <input type="email" id="loginEmail" placeholder="you@example.com" autocomplete="email">
       </div>
       <div class="form-group">
-        <label for="loginPassword">Password</label>
+        <label for="loginPassword">密码</label>
         <input type="password" id="loginPassword" placeholder="Enter password" autocomplete="current-password">
       </div>
-      <button class="btn btn-primary" id="loginBtn" onclick="doLogin()">Sign In</button>
-      <p class="auth-switch">Don't have an account? <a href="#/register">Sign Up</a></p>
+      <button class="btn btn-primary" id="loginBtn" onclick="doLogin()">登录</button>
+      <p class="auth-switch">还没有账号？ <a href="#/register">注册</a></p>
     </div>
   </div>`;
 
@@ -247,7 +250,7 @@ async function doLogin() {
     errEl.classList.add('show');
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Sign In';
+    btn.textContent = '登录';
   }
 }
 
@@ -265,7 +268,7 @@ function renderRegister() {
         <input type="text" id="regName" placeholder="Your name" autocomplete="name">
       </div>
       <div class="form-group">
-        <label for="regEmail">Email</label>
+        <label for="regEmail">邮箱</label>
         <input type="email" id="regEmail" placeholder="you@example.com" autocomplete="email">
       </div>
       <div class="form-group">
@@ -276,7 +279,7 @@ function renderRegister() {
         </div>
       </div>
       <div class="form-group">
-        <label for="regPassword">Password</label>
+        <label for="regPassword">密码</label>
         <input type="password" id="regPassword" placeholder="At least 8 chars, letters + numbers" autocomplete="new-password" oninput="checkPwStrength(this.value)">
         <div class="pw-strength"><div class="pw-strength-bar" id="pwBar"></div></div>
         <div class="pw-hint" id="pwHint"></div>
@@ -286,7 +289,7 @@ function renderRegister() {
         <input type="password" id="regPassword2" placeholder="Re-enter password" autocomplete="new-password">
       </div>
       <button class="btn btn-primary" id="regBtn" onclick="doRegister()">Create Account</button>
-      <p class="auth-switch">Already have an account? <a href="#/login">Sign In</a></p>
+      <p class="auth-switch">Already have an account? <a href="#/login">登录</a></p>
     </div>
   </div>`;
 
@@ -399,41 +402,6 @@ async function doRegister() {
 }
 
 // 鈹€鈹€鈹€ Pricing 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
-async function renderPricing() {
-  app.innerHTML = `
-  <div class="container">
-    <div class="auth-card" style="text-align:center">
-      <h1>Choose Your Plan</h1>
-      <p class="subtitle">Start free, upgrade when you need more</p>
-    </div>
-    <div class="pricing-cards" id="pricingCards"><div class="auth-card">Loading plans…</div></div>
-  </div>`;
-
-  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-  const formatQuota = (value) => Number(value || 0).toLocaleString();
-  try {
-    const response = await fetch('/api/plans');
-    if (!response.ok) throw new Error('Could not load plans');
-    const envelope = await response.json();
-    const plans = envelope.data ?? envelope;
-    if (!Array.isArray(plans) || plans.length === 0) throw new Error('No active plans are available');
-    document.getElementById('pricingCards').innerHTML = plans.map((plan, index) => {
-      const quota = `${formatQuota(plan.quota_monthly)} monthly quota`;
-      const models = Array.isArray(plan.modelAccess) ? `Models: ${plan.modelAccess.join(', ') || 'All models'}` : '';
-      const features = Object.entries(plan.features || {}).map(([key, value]) => `${key.replace(/_/g, ' ')}: ${typeof value === 'object' ? JSON.stringify(value) : value}`).slice(0, 8);
-      const paid = Number(plan.price_monthly) > 0 || Number(plan.price_yearly) > 0;
-      const price = Number(plan.price_monthly) > 0 ? `$${Number(plan.price_monthly).toFixed(2)} <span>/ month</span>` : '$0 <span>/ month</span>';
-      const button = paid
-        ? '<button class="btn btn-outline" disabled>Paid checkout is not configured</button>'
-        : '<button class="btn btn-primary" onclick="navigate(\'/register\')">Get Started</button>';
-      return `<div class="pricing-card ${index === 1 ? 'featured' : ''}"><h2>${escapeHtml(plan.name)}</h2><div class="price">${price}</div><p>${escapeHtml(plan.description)}</p><ul><li>${quota}</li><li>${escapeHtml(models)}</li>${features.map((feature) => `<li>${escapeHtml(feature)}</li>`).join('')}</ul>${button}</div>`;
-    }).join('');
-  } catch (error) {
-    document.getElementById('pricingCards').innerHTML = `<div class="auth-card">${escapeHtml(error.message || 'Could not load plans')}</div>`;
-  }
-}
-
-// 鈹€鈹€鈹€ Profile 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
 async function renderProfile() {
   app.innerHTML = `<div class="container"><div class="auth-card"><h1>Loading...</h1></div></div>`;
 
@@ -443,11 +411,11 @@ async function renderProfile() {
     app.innerHTML = `
     <div class="container">
       <div class="profile-card">
-        <h2>Account</h2>
-        <div class="profile-row"><span class="label">Email</span><span class="value">${esc(data.email)}</span></div>
-        <div class="profile-row"><span class="label">Name</span><span class="value">${esc(data.displayName || '—')}</span></div>
-        <div class="profile-row"><span class="label">Plan</span><span class="value" style="color:var(--gold)">${esc(data.planName || 'Free')}</span></div>
-        <div class="profile-row"><span class="label">Quota</span><span class="value">${formatNum(data.quotaRemaining)} / ${formatNum(data.quotaTotal)}</span></div>
+        <h2>我的账号</h2>
+        <div class="profile-row"><span class="label">邮箱</span><span class="value">${esc(data.email)}</span></div>
+        <div class="profile-row"><span class="label">名称</span><span class="value">${esc(data.displayName || '—')}</span></div>
+        <div class="profile-row"><span class="label">当前方案</span><span class="value" style="color:var(--gold)">${esc(data.planName || 'Free')}</span></div>
+        <div class="profile-row"><span class="label">剩余额度</span><span class="value">${formatNum(data.quotaRemaining)} / ${formatNum(data.quotaTotal)}</span></div>
         <div class="quota-bar"><div class="quota-bar-fill" style="width:${quotaPct}%"></div></div>
         <p style="text-align:center;color:var(--text-dim);font-size:0.8rem;margin-top:0.3rem">${quotaPct}% remaining</p>
       </div>

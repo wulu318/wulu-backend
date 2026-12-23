@@ -1,6 +1,7 @@
 'use strict';
 
 const express = require('express');
+const tokenPlan = require('../services/tokenPlan');
 const { v4: uuidv4 } = require('uuid');
 const { getDb } = require('../db/database');
 const { authMiddleware } = require('../middleware/auth');
@@ -180,7 +181,9 @@ router.post('/future-messages', (req, res) => {
   if (!deliverAfter || !content) return res.status(400).json({ error: 'deliverAfter and content required' });
 
   const db = getDb();
-  const user = db.prepare('SELECT plan_id FROM users WHERE id = ?').get(req.user.sub);
+  const user = tokenPlan.findUser(db, req.user.sub);
+  if (!user) return res.status(403).json({error:'Account inactive'});
+  if (user.planUnavailable) return res.status(503).json({error:'Token Plan unavailable'});
   let maxMessages = 5;
   if (user?.plan_id) {
     const plan = db.prepare('SELECT features FROM plans WHERE id = ?').get(user.plan_id);

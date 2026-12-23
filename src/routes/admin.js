@@ -1,6 +1,7 @@
 'use strict';
 
 const express = require('express');
+const tokenPlan = require('../services/tokenPlan');
 const bcrypt = require('bcryptjs');
 const { v4: uuidv4 } = require('uuid');
 const { getDb } = require('../db/database');
@@ -9,6 +10,11 @@ const { authMiddleware, requireRole } = require('../middleware/auth');
 const router = express.Router();
 router.use(authMiddleware);
 router.use(requireRole('admin', 'superadmin'));
+router.use((req, res, next) => {
+  const actor = getDb().prepare("SELECT id FROM users WHERE id=? AND is_active=1 AND role IN ('admin','superadmin')").get(req.user.sub);
+  if (!actor) return res.status(403).json({ error: 'Administrator required' });
+  next();
+});
 
 // ═══════════════════════════════════════════════════════════════════
 // User Management
@@ -167,7 +173,35 @@ router.delete('/subscriptions/:id', (req, res) => {
 // ═══════════════════════════════════════════════════════════════════
 
 // ─── POST /api/admin/plans ────────────────────────────────────────
-router.post('/plans', (req, res) => {
+router.get('/plans', (_req,res) => {
+  res.set('Cache-Control','no-store').json(getDb().prepare('SELECT * FROM plans ORDER BY sort_order, id').all());
+});
+
+router.get('/token-plan', (_req, res) => {
+  res.set('Cache-Control','no-store').json(tokenPlan.describe(getDb()));
+});
+
+router.put('/token-plan', (req, res) => {
+  const db = getDb();
+  const result = tokenPlan.updatePolicy(db, req.user.sub, req.body);
+  if (result === false) return res.status(409).json({ error: '策略已更新，请刷新后再操作' });
+  if (!result) return res.status(400).json({ error: '模式或套餐无效' });
+  res.json(result);
+});
+
+function validatePlan(req,res,next) {
+  const {quotaMonthly, modelAccess, sortOrder, features, maxContextTokens, priceMonthly, priceYearly} = req.body || {};
+  if ([quotaMonthly, sortOrder].some(v => v !== undefined && (!Number.isSafeInteger(v) || v < 0))
+    || (maxContextTokens !== undefined && (!Number.isSafeInteger(maxContextTokens) || maxContextTokens <= 0))
+    || [priceMonthly,priceYearly].some(v => v !== undefined && (!Number.isFinite(v) || v < 0))
+    || (modelAccess !== undefined && (!Array.isArray(modelAccess) || !modelAccess.every(x => typeof x==='string' && x.trim())))
+    || (features !== undefined && (!features || typeof features !== 'object' || Array.isArray(features)))) {
+    return res.status(400).json({error:'Invalid plan fields'});
+  }
+  next();
+}
+
+router.post('/plans', validatePlan, (req, res) => {
   const { name, description, priceMonthly, priceYearly, quotaMonthly, features, modelAccess, maxContextTokens, sortOrder } = req.body;
   if (!name) return res.status(400).json({ error: 'name required' });
 
@@ -181,7 +215,7 @@ router.post('/plans', (req, res) => {
 });
 
 // ─── PUT /api/admin/plans/:id ─────────────────────────────────────
-router.put('/plans/:id', (req, res) => {
+router.put('/plans/:id', validatePlan, (req, res) => {
   const db = getDb();
   const plan = db.prepare('SELECT * FROM plans WHERE id = ?').get(req.params.id);
   if (!plan) return res.status(404).json({ error: 'Plan not found' });

@@ -1,0 +1,68 @@
+*{box-sizing:border-box}
+:root{--ink:#121628;--accent:#3954f4;--muted:#525d74;--rule:#dce2ef}
+.home{margin:0;background:linear-gradient(155deg,#fff 12%,#f5f8ff 47%,#fff 69%);color:var(--ink);font:16px/1.6 "Segoe UI","Microsoft YaHei",sans-serif}
+.home a,.home button{color:inherit;text-decoration:none;transition:color .18s,background .18s;cursor:pointer}
+.home button{font:inherit;border:0;background:none}
+.home :focus-visible{outline:3px solid #2147ff;outline-offset:5px}
+.home a:hover,.home button:hover{color:var(--accent)}
+.wrap{width:min(1190px,88vw);margin:auto}
+.mast,.mast nav,.brand,.actions,.choice,footer,.choice>div{display:flex;align-items:center}
+.mast,.choice{justify-content:space-between}
+.mast{height:88px;position:relative;z-index:2}
+.mast .brand{gap:8px;font:900 25px/1 Arial;letter-spacing:-1.4px}
+.brand svg{color:var(--accent)}
+.mast nav{gap:40px;color:#454d68;font-size:15px}
+.account{padding:8px 19px;border-radius:24px;border:1px solid #ccd4e6;font-size:14px}
+.account span,.actions span,.offer a span{margin-left:8px}
+.hero{min-height:clamp(525px,44vw,665px);display:flex;align-items:center;position:relative;isolation:isolate}
+#ribbon{position:absolute;width:61%;height:auto;right:-5%;z-index:-1;filter:drop-shadow(0 20px 25px #4f58ec26)}
+.lead{padding:38px 0 68px}
+.eyebrow,small{font-size:14px;font-weight:650;letter-spacing:2px;color:#3451df;margin:0 0 22px}
+.eyebrow:before{content:"";width:25px;height:2px;background:currentColor;display:inline-block;vertical-align:middle;margin-right:12px}
+.home h1,.home h2,.home p{margin-top:0}
+.home h1{font-size:clamp(52px,5.1vw,80px);line-height:1.19;letter-spacing:-.06em;margin-bottom:23px;font-weight:800}
+.home h1 span{color:var(--accent)}
+.intro,.plans p:not(.eyebrow){font-size:clamp(15px,1.25vw,18px);line-height:1.9;color:var(--muted)}
+.actions{gap:32px;margin-top:34px;font-size:16px;font-weight:600}
+.actions .primary{background:var(--ink);color:white;padding:13px 26px;border-radius:28px;box-shadow:0 6px 13px #14192b15}
+.primary span{font-size:19px}
+.actions .primary:hover{background:var(--accent);color:#fff}
+.examples{padding:33px 42px 37px;border-radius:26px;background:white;border:1px solid var(--rule);box-shadow:0 14px 46px #3556a00b}
+.choice h2{font-size:25px;letter-spacing:-1px;margin:0}
+.choice>div{gap:6px}
+.choice button,.offer button{padding:7px 17px;font-size:14px;border-radius:20px;color:var(--muted)}
+.choice button[aria-pressed=true],.offer button{background:#edf1ff;color:#2b47df}
+.example,.plans{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:8%}
+.example{border-top:1px solid var(--rule);padding-top:28px;margin-top:26px}
+#brief{font-size:clamp(19px,1.7vw,25px);margin:8px 0 0;line-height:1.55}
+#steps{padding:0;list-style:none;counter-reset:step;margin:0}
+#steps li{display:flex;align-items:center;gap:16px;padding:5px 0}
+#steps li:before{counter-increment:step;content:"0" counter(step);color:#4157d6;font-size:13px;font-variant-numeric:tabular-nums;border-right:1px solid var(--rule);padding-right:16px}
+.plans{padding:105px 4%}
+.plans h2{font:700 clamp(40px,4.5vw,64px)/1.1 "Segoe UI",sans-serif;letter-spacing:-.05em;margin-bottom:20px}
+.offer{padding:34px;background:#f1f4ff;border-radius:24px;overflow-wrap:anywhere}
+#entitlement{font-weight:700;font-size:23px;margin-bottom:24px}
+.offer p{margin:9px 0;font-weight:400}
+.offer a{color:#2c46d9}
+.offer button{margin-left:10px;background:white}
+.home footer{border-top:1px solid var(--rule);padding:34px 0;gap:24px;color:var(--muted);font-size:14px}
+footer strong{margin-right:auto;color:var(--ink)}
+@media(max-width:900px){
+.mast nav{gap:18px}.hero{min-height:475px}.lead{padding-bottom:40px}#ribbon{width:54%}
+.example,.plans{gap:5%}.examples{padding:24px}.choice h2{font-size:21px}.choice button{padding:8px 11px}
+}
+@media(max-width:740px){
+.mast{height:70px}.mast nav{display:none}.hero{display:flex;flex-direction:column;align-items:stretch;min-height:0}
+.lead{padding:45px 0 0}.eyebrow{margin-bottom:15px}
+.home h1{font-size:clamp(39px,11.2vw,65px);letter-spacing:-.045em}
+.intro{font-size:14px}.intro br{display:none}
+#ribbon{position:static;order:2;width:100%;margin:-4% 0 -3%}
+.actions{font-size:14px;margin-top:22px;gap:22px}
+.actions .primary{padding:10px 20px}
+.choice{display:block}.choice>div{margin:16px 0 0;justify-content:space-between;gap:0}
+.choice button{padding:8px;font-size:13px}.examples{padding:21px 18px}
+.example,.plans{grid-template-columns:1fr;gap:22px}
+.example{padding-top:17px;margin-top:16px}
+.plans{padding:67px 0}.offer{padding:22px}
+.home footer{flex-wrap:wrap;gap:13px;font-size:12px}
+}

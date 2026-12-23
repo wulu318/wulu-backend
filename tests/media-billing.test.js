@@ -15,6 +15,8 @@ test('media generation charges points and refuses when the balance is too low', 
 
   const { initDb } = require('../src/db/database');
   const db = await initDb(path.join(directory, 'test.db'));
+  // Exercise legacy personal-balance accounting independently of the global grant.
+  db.prepare("UPDATE token_plan_policy SET mode='personal'").run();
   const { generateToken } = require('../src/middleware/auth');
 
   const user = { id: 'u-media', email: 'm@example.com', role: 'user' };

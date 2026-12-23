@@ -1,0 +1,55 @@
+/* Shared account and administration theme. */
+:root{--bg:#f4f6fc;--card:white;--surface:white;--surface2:#f0f3fc;--border:#dce2ee;--gold:#344de3;--gold-dim:#2639b9;--gold-light:#5066ff;--text:#151c34;--text-dim:#53617c;--green:#09765d;--red:#c0274e;--blue:#3248cd}
+body{font-family:"Segoe UI","Microsoft YaHei",sans-serif;background:radial-gradient(ellipse at 5% 0%,#e6ebff,transparent 52%),var(--bg);color:var(--text)}
+input,textarea,button,select{font:inherit}
+:focus-visible{outline:3px solid #526fff;outline-offset:3px}
+.header,.topbar{background:#fff;border-bottom:1px solid var(--border);min-height:72px;padding-inline:5%}
+.topbar .logo,.header-logo{letter-spacing:-.5px;color:#141932;font-size:21px;font-weight:800}
+.header-logo::before,.topbar .logo::before{content:"";display:inline-block;width:10px;height:19px;border-radius:3px;background:var(--gold);transform:skew(-22deg);box-shadow:13px 0 #8999ff;margin:0 23px 0 4px;vertical-align:-2px}
+.topbar .user-info span.badge{color:#344de3;background:#edf0ff;letter-spacing:1px}
+.btn-primary,.login-box button,.modal .btn-save,.policy button{background:var(--gold);color:white;font-weight:600;letter-spacing:0}
+.btn-primary:hover,.login-box button:hover,.policy button:hover{background:var(--gold-dim);color:white}
+.login-box,.auth-card,.profile-card,.modal{background:white;border-radius:22px;box-shadow:0 22px 64px #2439950d}
+.login-box{max-width:92%;padding:38px}
+.login-box h1,.auth-card h1{letter-spacing:-1px;color:#182046}
+.login-box input,.form-group input,.modal input,.modal textarea,.modal select{background:#fbfcff;color:var(--text)}
+.error-msg{color:var(--red)}.success-msg{color:var(--green)}
+.main{min-width:0;padding:32px}
+.sidebar{width:218px;padding:25px 12px}
+.sidebar a{border-radius:10px;margin-bottom:4px;padding:12px 18px;border-left:0}
+.sidebar a:hover,.sidebar a.active{border-left-color:transparent;color:#2d44cb;background:#edf0ff}
+.card,.stat-card{border-radius:17px;box-shadow:0 5px 16px #28387704;overflow:auto}
+.card h2{color:var(--text);letter-spacing:0}
+.stat-card .num{color:#22368d}
+td{border-bottom:1px solid #edf0f6;padding:16px 13px}
+th{background:#f6f8fd;padding:11px 13px}
+tr:hover td{background:#fafbff}
+.btn-sm{font-size:13px;color:var(--gold);background:white;padding:6px 12px;border-radius:8px}
+.toast-success{background:#0a745a;color:white}
+.policy{border:none;color:white;background:linear-gradient(120deg,#151e50,#394fe0);padding:32px}
+.policy h2{color:white;font-size:26px;margin:10px 0 6px}
+.policy p,.policy small{color:#dce4ff;font-size:14px}
+.policy small{letter-spacing:1px}
+.policy-controls{display:flex;gap:14px;margin-top:24px;align-items:flex-end;flex-wrap:wrap}
+.policy label{display:grid;gap:7px;font-size:13px}
+.policy label[hidden]{display:none}
+.policy select,.policy button{border-radius:9px;border:1px solid #ffffff55;color:white;padding:10px 18px;background:#ffffff16;min-height:44px;font-size:15px}
+.policy option{color:#172357;background:white}
+.policy button{cursor:pointer;background:white;color:#16267e}
+.plan-page{width:min(900px,91%);margin:64px auto}
+.plan-page h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.055em;line-height:1.35}
+.plan-page p{margin-block:14px;color:var(--text-dim)}
+.plan-page section{background:#fff;border-radius:20px;margin:26px 0;padding:32px;border:1px solid var(--border)}
+.plan-page h2{font-size:26px;overflow-wrap:anywhere}
+.plan-page .btn{display:inline-block;width:auto;text-decoration:none;border-radius:24px}
+.plan-page ul{display:grid;gap:12px;padding:20px 0;list-style:none}
+.plan-page li{border-top:1px solid var(--border);padding-top:12px;overflow-wrap:anywhere}
+.plan-page strong{color:var(--gold)}
+@media(max-width:700px){
+.header,.topbar{padding:12px 16px;height:auto;flex-wrap:wrap;gap:13px}
+.header-nav,.topbar .user-info{gap:10px;flex-wrap:wrap}.layout{display:block}
+.sidebar{display:flex;overflow-x:auto;width:100%;padding:8px;white-space:nowrap}
+.sidebar a{padding:8px 12px}.main{padding:14px}.card,.plan-page section{padding:20px}
+.config-grid{grid-template-columns:1fr}.policy-controls>*{width:100%}
+.plan-page{margin-top:35px}.modal{max-width:94vw}
+}

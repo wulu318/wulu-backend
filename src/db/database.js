@@ -456,6 +456,7 @@ if (!db.prepare('PRAGMA table_info(usage_logs)').all().some(column => column.nam
 
   console.log(`[DB] Initialized: ${dbPath}`);
   require('../services/community').initCommunity(db);
+  require('../services/tokenPlan').initTokenPlan(db);
   return db;
 }
 

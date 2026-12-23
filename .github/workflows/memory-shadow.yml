@@ -5,7 +5,8 @@ on:
   pull_request:
     paths:
       - 'src/**'
-      - 'tests/memory-contract.test.js'
+      - 'tests/**'
+      - 'public/**'
       - 'package.json'
       - '.github/workflows/memory-shadow.yml'
   workflow_dispatch:
@@ -37,7 +38,7 @@ jobs:
           echo "$GITHUB_SHA $RUNNER_OS $RUNNER_ARCH"
           node -v
           npm install --no-audit --no-fund
-          node --test tests/memory-contract.test.js tests/security.test.js tests/client-contract.test.js
+          node --test tests/*.test.js
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:

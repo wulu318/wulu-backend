@@ -41,9 +41,10 @@ function costFor(action) {
  * Charge one media operation. Returns the amount charged (0 when the action is free).
  * A charge of 0 is still recorded so usage stays auditable.
  */
-function chargeMediaAction(db, userId, action) {
+function chargeMediaAction(db, userId, action, grant) {
   const cost = costFor(action);
-  const charged = cost > 0 ? chargeQuota(db, userId, cost) : 0;
+  const charged = grant ? require('./tokenPlan').chargeGrant(db,userId,cost,grant)
+    : cost > 0 ? chargeQuota(db, userId, cost) : 0;
   db.prepare(`INSERT INTO usage_logs
     (user_id, model, prompt_tokens, completion_tokens, total_tokens, request_type, latency_ms, is_stream, charged_tokens)
     VALUES (?, ?, 0, 0, 0, ?, 0, 0, ?)`)
