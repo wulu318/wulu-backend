@@ -274,6 +274,10 @@ router.post('/login', (req, res) => {
   // Update last login
   db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').run(Math.floor(Date.now() / 1000), user.id);
 
+  if (req.body.client === 'wulu-native-v1') {
+    const token = require('../services/nativeSessions').issue(db,user.id);
+    return res.set('Cache-Control','no-store').json({token,scope:'native-chat-v1'});
+  }
   const token = generateToken(user);
   const access = tokenPlan.effectiveUser(db,user);
   res.json({
@@ -473,7 +477,11 @@ router.post('/refresh', authMiddleware, (req, res) => {
 // Access tokens are stateless, so the client drops them locally. This endpoint exists
 // because the desktop app calls it on sign-out, and it gives us a place to extend
 // revocation once refresh-token rotation lands.
-router.post('/logout', authMiddleware, (_req, res) => {
+router.post('/logout', authMiddleware, (req, res) => {
+  if (req.user.nativeDigest) {
+    const revoked = require('../services/nativeSessions').revoke(getDb(),req.user.nativeDigest);
+    return res.set('Cache-Control','no-store').json({code:0,revoked});
+  }
   res.json({ code: 0, success: true });
 });
 

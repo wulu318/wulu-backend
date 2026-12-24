@@ -4,6 +4,7 @@ on:
     branches: ['feat/rust-memory-readonly']
   pull_request:
     paths:
+      - 'rust/policy/**'
       - 'src/**'
       - 'tests/**'
       - 'public/**'
@@ -39,6 +40,18 @@ jobs:
           node -v
           npm install --no-audit --no-fund
           node --test tests/*.test.js
+          cd rust/policy
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          export RUSTUP_TOOLCHAIN=stable
+          rustc -vV
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          cargo build --locked --release
+          bin=target/release/wulu-policy
+          if [[ "$RUNNER_OS" = Windows ]]; then bin="$bin.exe"; fi
+          cp "$bin" ../../evidence/
+          node check.cjs "$bin"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:

@@ -34,7 +34,10 @@ function authMiddleware(req, res, next) {
   }
   const token = header.slice(7);
   try {
-    const decoded = jwt.verify(token, getJwtSecret());
+    const decoded = token.startsWith('wn1_')
+      ? require('../services/nativeSessions').authenticate(getDb(),req,token)
+      : jwt.verify(token, getJwtSecret());
+    if (!decoded) return res.status(401).json({error:'Invalid session or scope'});
     req.user = decoded;
     expireSubscriptions(decoded.sub);
     next();

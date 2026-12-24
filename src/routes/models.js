@@ -77,7 +77,7 @@ router.get('/available', authMiddleware, (req, res) => {
   const allowed = tokenPlan.modelAccess(db, user);
   const data = readCatalog().textModels.filter(model =>
     allowed.includes('*') || allowed.includes(model.modelId));
-  res.json({ code: 0, data });
+  res.json({ code: 0, data, ...(req.user.nativeDigest ? { accountId: user.id } : {}) });
 });
 
 module.exports = router;
