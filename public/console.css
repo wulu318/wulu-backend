@@ -26,14 +26,14 @@ th{background:#f6f8fd;padding:11px 13px}
 tr:hover td{background:#fafbff}
 .btn-sm{font-size:13px;color:var(--gold);background:white;padding:6px 12px;border-radius:8px}
 .toast-success{background:#0a745a;color:white}
-.policy{border:none;color:white;background:linear-gradient(120deg,#151e50,#394fe0);padding:32px}
+.policy{border:none;color:white;background:linear-gradient(90deg,#080e26 8%,#0e1435de 38%,transparent 94%),url(/horizon.svg) center 68% / cover,#080e26;padding:32px}
 .policy h2{color:white;font-size:26px;margin:10px 0 6px}
 .policy p,.policy small{color:#dce4ff;font-size:14px}
 .policy small{letter-spacing:1px}
 .policy-controls{display:flex;gap:14px;margin-top:24px;align-items:flex-end;flex-wrap:wrap}
 .policy label{display:grid;gap:7px;font-size:13px}
 .policy label[hidden]{display:none}
-.policy select,.policy button{border-radius:9px;border:1px solid #ffffff55;color:white;padding:10px 18px;background:#ffffff16;min-height:44px;font-size:15px}
+.policy select,.policy button{border-radius:11px;border:1px solid #ffffff55;color:white;padding:10px 18px;background:#1a2143;min-height:44px;font-size:15px}
 .policy option{color:#172357;background:white}
 .policy button{cursor:pointer;background:white;color:#16267e}
 .plan-page{width:min(900px,91%);margin:64px auto}
@@ -41,6 +41,14 @@ tr:hover td{background:#fafbff}
 .plan-page p{margin-block:14px;color:var(--text-dim)}
 .plan-page section{background:#fff;border-radius:20px;margin:26px 0;padding:32px;border:1px solid var(--border)}
 .plan-page h2{font-size:26px;overflow-wrap:anywhere}
+.plan-page section:first-of-type{color:#fff;background:linear-gradient(100deg,#080f2b 3%,#101639db 50%,#10163966),url(/horizon.svg) center 69%/cover}
+.plan-page section:first-of-type p,.plan-page section:first-of-type strong{color:#d4ebff}
+.plan-page section:first-of-type .btn{color:#111a45;background:#f2f7ff}
+.login-wrap,body:has(.auth-card){background:#070917 url(/horizon.svg) center/cover;min-height:100vh}
+.auth-card,.login-box{box-shadow:0 32px 100px #01062766;border-color:#ffffff62;background:#fafbff}
+.plan-page section:first-of-type{background-image:linear-gradient(100deg,#080f2b 5%,#101639cb),url(/horizon.svg)}
+.plan-page details{background:#07091b80;padding:14px;border-radius:14px}
+.plan-page details summary{cursor:pointer}
 .plan-page .btn{display:inline-block;width:auto;text-decoration:none;border-radius:24px}
 .plan-page ul{display:grid;gap:12px;padding:20px 0;list-style:none}
 .plan-page li{border-top:1px solid var(--border);padding-top:12px;overflow-wrap:anywhere}
