@@ -60,13 +60,14 @@ jobs:
           set -euo pipefail
           cd "$GITHUB_WORKSPACE"
           args=(--artifact "backend-package=package.json")
-          for suffix in "" ".exe"; do
-            path="evidence/wulu-policy${suffix}"
-            if [[ -f "$path" ]]; then
-              args+=(--artifact "wulu-policy=${path}")
-              break
-            fi
-          done
+          if [[ "$RUNNER_OS" = Windows ]]; then
+            path="evidence/wulu-policy.exe"
+          else
+            path="evidence/wulu-policy"
+          fi
+          if [[ -f "$path" ]]; then
+            args+=(--artifact "wulu-policy=${path}")
+          fi
           node scripts/release-manifest.mjs \
             --product wulu-backend \
             --support api-node24-rust-policy \
