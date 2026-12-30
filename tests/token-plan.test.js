@@ -62,6 +62,7 @@ test('live Token Plan overrides, limits, revocation and rollback without changin
   await call('admin/plans/'+max.id,admin,{modelAccess:'*'},400);
   await call('admin/plans/'+max.id,admin,{quotaMonthly:12,modelAccess:['gpt-4o'],features:{future_messages:1}});
   assert.deepEqual(await available(),['gpt-4o']);
+  assert.equal((await call('models/available')).entitlementSource,'wulu-token-plan');
   assert.equal((await call('auth/me')).planName,max.name);
   assert.equal((await call('user/profile-summary')).data.planId,max.id);
   assert.equal((await call('user/profile')).data.plan.id,max.id);
@@ -79,10 +80,12 @@ test('live Token Plan overrides, limits, revocation and rollback without changin
   await run('gpt-4o',403);
   await change('personal',1,null,409);
   await change('personal',2);
+  assert.equal((await call('models/available')).entitlementSource,'personal-plan');
   assert.equal((await call('auth/me')).quotaRemaining,32);
   assert.equal((await call('user/profile-summary')).data.planId,free.id);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM subscriptions').get().n,0);
   await change('highest',3);
+  assert.equal((await call('models/available')).entitlementSource,'wulu-token-plan');
   assert.equal((await call('auth/me')).quotaRemaining,5);
   await run('gpt-4o');
   await run('gpt-4o',429);

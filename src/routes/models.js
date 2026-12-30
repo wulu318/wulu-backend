@@ -6,67 +6,20 @@
 // model_access so a fresh install still shows something usable.
 const express = require('express');
 const tokenPlan = require('../services/tokenPlan');
+const modelCatalog = require('../services/modelCatalog');
 const { getDb } = require('../db/database');
 const { authMiddleware } = require('../middleware/auth');
 
 const router = express.Router();
 
-const toTextModel = (raw) => {
-  const modelId = String(raw.modelId || raw.id || '').trim();
-  if (!modelId) return null;
-  const model = {
-    modelId,
-    modelName: String(raw.modelName || raw.name || modelId),
-    provider: String(raw.provider || 'wulu'),
-    providerLabel: String(raw.providerLabel || raw.provider || 'WULU'),
-    apiFormat: String(raw.apiFormat || 'openai'),
-    supportsImage: Boolean(raw.supportsImage),
-    supportsThinking: Boolean(raw.supportsThinking),
-    explicitContextCache: Boolean(raw.explicitContextCache),
-  };
-  if (Number.isFinite(raw.contextWindow) && raw.contextWindow > 0) model.contextWindow = raw.contextWindow;
-  if (Number.isFinite(raw.costMultiplier) && raw.costMultiplier > 0) model.costMultiplier = raw.costMultiplier;
-  if (raw.description) model.description = String(raw.description);
-  return model;
-};
-
-function readCatalog() {
-  const row = getDb().prepare("SELECT value FROM system_config WHERE key = 'MODEL_CATALOG'").get();
-  if (row && row.value) {
-    try {
-      const parsed = JSON.parse(row.value);
-      const text = Array.isArray(parsed.textModels) ? parsed.textModels.map(toTextModel).filter(Boolean) : [];
-      if (text.length > 0) {
-        return {
-          textModels: text,
-          imageModels: Array.isArray(parsed.imageModels) ? parsed.imageModels : [],
-          videoModels: Array.isArray(parsed.videoModels) ? parsed.videoModels : [],
-        };
-      }
-    } catch {
-      // Fall through to the plan-derived catalog rather than serving a broken payload.
-    }
-  }
-
-  const ids = new Set();
-  for (const plan of getDb().prepare('SELECT model_access FROM plans WHERE is_active = 1').all()) {
-    try {
-      for (const id of JSON.parse(plan.model_access || '[]')) {
-        if (typeof id === 'string' && id && id !== '*') ids.add(id);
-      }
-    } catch {
-      // Ignore a malformed plan row; other plans still contribute.
-    }
-  }
-  return {
-    textModels: [...ids].map((id) => toTextModel({ modelId: id })).filter(Boolean),
-    imageModels: [],
-    videoModels: [],
-  };
-}
-
 router.get('/pricing-catalog', (_req, res) => {
-  res.json({ code: 0, data: readCatalog() });
+  const state = modelCatalog.catalogState(getDb());
+  res.set('Cache-Control','no-store').json({
+    code: 0,
+    data: state.catalog,
+    catalogSource: state.source,
+    degraded: state.degraded,
+  });
 });
 
 router.get('/available', authMiddleware, (req, res) => {
@@ -75,9 +28,17 @@ router.get('/available', authMiddleware, (req, res) => {
   const user = tokenPlan.findUser(db, req.user.sub);
   if (!user) return res.status(403).json({error:'Account inactive'});
   const allowed = tokenPlan.modelAccess(db, user);
-  const data = readCatalog().textModels.filter(model =>
+  const state = modelCatalog.catalogState(db);
+  const data = state.catalog.textModels.filter(model =>
     allowed.includes('*') || allowed.includes(model.modelId));
-  res.json({ code: 0, data, ...(req.user.nativeDigest ? { accountId: user.id } : {}) });
+  res.json({
+    code: 0,
+    data,
+    catalogSource: state.source,
+    degraded: state.degraded,
+    entitlementSource: user.grant ? 'wulu-token-plan' : 'personal-plan',
+    ...(req.user.nativeDigest ? { accountId: user.id } : {}),
+  });
 });
 
 module.exports = router;

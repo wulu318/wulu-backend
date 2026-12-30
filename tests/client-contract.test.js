@@ -79,6 +79,22 @@ test('client contract endpoints: banners, model catalog and credit campaigns', a
   assert.equal((await (await fetch(`${base}/api/client-banners/active`)).json()).data, null);
 
   // ─── Model catalog ──────────────────────────────────────────
+  const fallbackResponse = await fetch(`${base}/api/models/pricing-catalog`);
+  assert.equal(fallbackResponse.headers.get('cache-control'), 'no-store');
+  const fallbackCatalog = await fallbackResponse.json();
+  assert.equal(fallbackCatalog.catalogSource, 'fallback');
+  assert.equal(fallbackCatalog.degraded, false);
+  assert.ok(fallbackCatalog.data.textModels.length > 0);
+  for (const model of fallbackCatalog.data.textModels) {
+    assert.equal(model.provider, 'unverified');
+    assert.equal(model.providerLabel, '未标注来源');
+    assert.equal(model.providerSource, 'unverified');
+  }
+  db.prepare("INSERT OR REPLACE INTO system_config (key, value) VALUES ('MODEL_CATALOG', ?)").run('{broken');
+  const degraded = await (await fetch(`${base}/api/models/pricing-catalog`)).json();
+  assert.equal(degraded.catalogSource, 'fallback');
+  assert.equal(degraded.degraded, true);
+  assert.ok(degraded.data.textModels.length > 0);
   db.prepare("INSERT OR REPLACE INTO system_config (key, value) VALUES ('MODEL_CATALOG', ?)").run(JSON.stringify({
     textModels: [
       { modelId: 'gpt-4o-mini', modelName: 'GPT-4o mini', provider: 'openai', contextWindow: 128000 },
@@ -89,13 +105,97 @@ test('client contract endpoints: banners, model catalog and credit campaigns', a
 
   const catalog = await (await fetch(`${base}/api/models/pricing-catalog`)).json();
   assert.equal(catalog.code, 0);
+  assert.equal(catalog.catalogSource, 'configured');
+  assert.equal(catalog.degraded, false);
   assert.equal(catalog.data.textModels.length, 2);
   assert.equal(catalog.data.textModels[0].modelId, 'gpt-4o-mini');
+  assert.equal(catalog.data.textModels[0].providerLabel, 'openai');
+  assert.equal(catalog.data.textModels[0].providerSource, 'catalog');
   assert.deepEqual(catalog.data.imageModels, []);
+
+  db.prepare("INSERT OR REPLACE INTO system_config (key, value) VALUES ('MODEL_CATALOG', ?)").run(JSON.stringify({
+    textModels: [
+      { modelId: 'youdao-test', provider: 'custom-label', providerLabel: '自定义服务商\n测试' },
+      {
+        modelId: 'qwen3.6-plus-YoudaoInner',
+        provider: 'wulu-server',
+        providerLabel: 'WULU 官方 Token Plan',
+      },
+      { modelId: 'unattributed' },
+    ],
+    imageModels: [], videoModels: [],
+  }));
+  const attributed = await (await fetch(`${base}/api/models/pricing-catalog`)).json();
+  assert.equal(attributed.data.textModels[0].provider, 'custom-label');
+  assert.equal(attributed.data.textModels[0].providerLabel, '自定义服务商 测试');
+  assert.equal(attributed.data.textModels[0].providerSource, 'catalog');
+  assert.equal(attributed.data.textModels[1].provider, 'youdaozhiyun');
+  assert.equal(attributed.data.textModels[1].providerLabel, '网易有道 · Youdao');
+  assert.equal(attributed.data.textModels[1].providerSource, 'server-alias');
+  assert.equal(attributed.data.textModels[2].provider, 'unverified');
+  assert.equal(attributed.data.textModels[2].providerLabel, '未标注来源');
+
+  // Source attribution is maintained through an administrator-only catalog API.
+  const managed = await fetch(`${base}/api/admin/model-catalog`, { headers: adminHeaders });
+  assert.equal(managed.status, 200);
+  assert.equal((await managed.json()).catalog.textModels.length, 3);
+  const managedAgain = await (await fetch(`${base}/api/admin/model-catalog`, { headers: adminHeaders })).json();
+  assert.equal(managedAgain.catalogSource, 'configured');
+  assert.equal(managedAgain.degraded, false);
+  assert.ok(Array.isArray(managedAgain.history));
+  const secretCatalog = await fetch(`${base}/api/admin/model-catalog`, {
+    method: 'PUT', headers: adminHeaders,
+    body: JSON.stringify({ textModels: [{ modelId: 'secret-test', apiKey: 'must-not-store' }] }),
+  });
+  assert.equal(secretCatalog.status, 400);
+  const duplicateCatalog = await fetch(`${base}/api/admin/model-catalog`, {
+    method: 'PUT', headers: adminHeaders,
+    body: JSON.stringify({ textModels: [{ modelId: 'same' }, { modelId: 'same' }] }),
+  });
+  assert.equal(duplicateCatalog.status, 400);
+  const forbiddenUser = await fetch(`${base}/api/admin/model-catalog`, {
+    method: 'PUT', headers: { Authorization: `Bearer ${userToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ textModels: [{ modelId: 'denied' }] }),
+  });
+  assert.equal(forbiddenUser.status, 403);
+  const savedCatalog = await fetch(`${base}/api/admin/model-catalog`, {
+    method: 'PUT', headers: adminHeaders,
+    body: JSON.stringify({
+      textModels: [
+        {
+          modelId: 'glm-5.1-YoudaoInner',
+          modelName: 'GLM 5.1',
+          provider: 'wulu-server',
+          providerLabel: '伍陆官方',
+        },
+        { modelId: 'source-unknown' },
+      ],
+    }),
+  });
+  assert.equal(savedCatalog.status, 200);
+  const savedBody = await savedCatalog.json();
+  assert.equal(savedBody.catalog.textModels[0].provider, 'youdaozhiyun');
+  assert.equal(savedBody.catalog.textModels[0].providerLabel, '网易有道 · Youdao');
+  assert.equal(savedBody.catalog.textModels[0].providerSource, 'server-alias');
+  assert.equal(savedBody.catalog.textModels[1].providerSource, 'unverified');
+  const afterSave = await (await fetch(`${base}/api/models/pricing-catalog`)).json();
+  assert.equal(afterSave.data.textModels[0].providerLabel, '网易有道 · Youdao');
+  assert.equal(afterSave.data.textModels[0].providerSource, 'server-alias');
+  assert.equal(afterSave.data.textModels[1].providerLabel, '未标注来源');
+  assert.equal(afterSave.data.textModels[1].providerSource, 'unverified');
+  const rereadCatalog = await fetch(`${base}/api/admin/model-catalog`, { headers: adminHeaders });
+  const rereadBody = await rereadCatalog.json();
+  assert.equal(rereadBody.catalog.textModels[1].provider, 'unverified');
+  assert.equal(rereadBody.catalog.textModels[1].providerSource, 'unverified');
+  assert.equal(rereadBody.history.length, 1);
+  assert.equal(rereadBody.history[0].actor, admin.id);
+  assert.equal(rereadBody.history[0].textModels, 2);
+  assert.ok(Number.isSafeInteger(rereadBody.history[0].changedAt));
 
   const available = await (await fetch(`${base}/api/models/available`, { headers: { Authorization: `Bearer ${userToken}` } })).json();
   assert.equal(available.code, 0);
   assert.ok(Array.isArray(available.data));
+  assert.equal(available.entitlementSource, 'wulu-token-plan');
 
   // Unauthenticated access to /available is rejected.
   assert.equal((await fetch(`${base}/api/models/available`)).status, 401);

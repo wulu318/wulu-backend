@@ -41,7 +41,11 @@ test('native sessions are scoped, independently revocable and expire',async t=>{
     assert.ok(!JSON.stringify([req.headers,req.body]).includes(one));
     res.json({choices:[{message:{role:'assistant',content:'ok'},finish_reason:'stop'}],usage:{total_tokens:3}});
   });
-  const catalog=await (await call('models/available',one)).json();
+  const catalogResponse=await call('models/available',one);
+  assert.match(catalogResponse.headers.get('cache-control'),/private,\s*no-store/);
+  const catalog=await catalogResponse.json();
+  assert.equal(catalog.catalogSource,'fallback');
+  assert.equal(catalog.degraded,false);
   const model=catalog.data[0].modelId;
   assert.equal((await call('v1/chat/completions',one,{model,messages:[{role:'user',content:'hello'}]})).status,200);
   assert.equal((await (await call('auth/logout',one,{})).json()).revoked,true);

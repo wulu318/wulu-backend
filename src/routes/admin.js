@@ -2,6 +2,9 @@
 
 const express = require('express');
 const tokenPlan = require('../services/tokenPlan');
+const modelCatalog = require('../services/modelCatalog');
+const systemConfig = require('../services/systemConfig');
+const imOps = require('../services/imOps');
 const bcrypt = require('bcryptjs');
 const { v4: uuidv4 } = require('uuid');
 const { getDb } = require('../db/database');
@@ -315,30 +318,67 @@ router.get('/analytics/usage', (req, res) => {
 // System Config
 // ═══════════════════════════════════════════════════════════════════
 
+// ─── IM operations ────────────────────────────────────────────────
+router.get('/im/status', (_req, res) => {
+  res.set('Cache-Control', 'private, no-store').json({
+    status: imOps.status(getDb(), process.env),
+  });
+});
+
+router.post('/im/outbox/:id/cancel', (req, res) => {
+  const result = imOps.cancelOutbox(
+    getDb(), req.params.id, req.user.sub, req.body?.confirm,
+  );
+  if (!result.ok) {
+    return res.status(result.status).json({
+      error: result.code,
+      ...(result.currentStatus ? { currentStatus: result.currentStatus } : {}),
+    });
+  }
+  res.json({
+    cancelled: !result.alreadyCancelled,
+    alreadyCancelled: result.alreadyCancelled,
+    status: result.status,
+  });
+});
+
+// ─── GET /api/admin/model-catalog ─────────────────────────────────
+router.get('/model-catalog', (_req, res) => {
+  const db = getDb();
+  const state = modelCatalog.catalogState(db);
+  res.set('Cache-Control', 'no-store').json({
+    catalog: state.catalog,
+    catalogSource: state.source,
+    degraded: state.degraded,
+    history: modelCatalog.history(db, 20),
+  });
+});
+
+// ─── PUT /api/admin/model-catalog ─────────────────────────────────
+router.put('/model-catalog', (req, res) => {
+  const catalog = modelCatalog.saveCatalog(getDb(), req.body, req.user.sub);
+  if (!catalog) {
+    return res.status(400).json({
+      error: 'Invalid model catalog. Use modelId/modelName/provider/providerLabel/apiFormat; credentials and endpoints are forbidden.',
+    });
+  }
+  res.json({ success: true, catalog });
+});
+
 // ─── GET /api/admin/config ────────────────────────────────────────
 router.get('/config', (_req, res) => {
-  const db = getDb();
-  const configs = db.prepare('SELECT * FROM system_config').all();
-  const result = {};
-  for (const c of configs) result[c.key] = c.value;
-  res.json(result);
+  res.set('Cache-Control', 'no-store').json(systemConfig.safeConfig(getDb()));
 });
 
 // ─── PUT /api/admin/config ────────────────────────────────────────
 router.put('/config', (req, res) => {
-  const db = getDb();
-  const nowTs = Math.floor(Date.now() / 1000);
-  const stmt = db.prepare(`INSERT INTO system_config (key, value, updated_at) VALUES (?, ?, ?)
-    ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = ?`);
-
-  const insertMany = db.transaction((entries) => {
-    for (const [key, value] of Object.entries(entries)) {
-      stmt.run(key, String(value), nowTs, nowTs);
-    }
-  });
-
-  insertMany(req.body);
-  res.json({ success: true });
+  const result = systemConfig.updateConfig(getDb(), req.user.sub, req.body);
+  if (!result) {
+    return res.status(400).json({
+      error: 'Invalid configuration update. Submit explicit scalar keys; use __clearSecrets only for sensitive keys.',
+    });
+  }
+  res.json({ success: true, ...result });
 });
 
 // ═══════════════════════════════════════════════════════════════════

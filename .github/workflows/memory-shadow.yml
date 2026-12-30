@@ -9,6 +9,7 @@ on:
       - 'tests/**'
       - 'public/**'
       - 'package.json'
+      - 'scripts/release-manifest.mjs'
       - '.github/workflows/memory-shadow.yml'
   workflow_dispatch:
 
@@ -52,6 +53,25 @@ jobs:
           if [[ "$RUNNER_OS" = Windows ]]; then bin="$bin.exe"; fi
           cp "$bin" ../../evidence/
           node check.cjs "$bin"
+      - name: Generate release manifest
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          args=(--artifact "backend-package=package.json")
+          for suffix in "" ".exe"; do
+            path="evidence/wulu-policy${suffix}"
+            if [[ -f "$path" ]]; then
+              args+=(--artifact "wulu-policy=${path}")
+              break
+            fi
+          done
+          node scripts/release-manifest.mjs \
+            --product wulu-backend \
+            --support api-node24-rust-policy \
+            --output evidence/release-manifest.json \
+            "${args[@]}" | tee -a evidence/checks.log
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
