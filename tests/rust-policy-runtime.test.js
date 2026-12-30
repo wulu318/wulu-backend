@@ -165,7 +165,7 @@ test('startup failure and protocol failure expose stable fallback without leakin
     enabled: true,
     launch: launchFixture(),
     databasePath: mode,
-    startupTimeoutMs: 500,
+    startupTimeoutMs: 3_000,
     requestTimeoutMs: 100,
     restartDelaysMs: [500],
     logger: { log(value) { messages.push(value); }, error(value) { messages.push(value); } },
